@@ -1,0 +1,179 @@
+name: CI/CD Pipeline
+
+on:
+  push:
+    branches: [ main, develop ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    
+    steps:
+    - uses: actions/checkout@v4
+    
+    - name: Set up Go
+      uses: actions/setup-go@v4
+      with:
+        go-version: '1.22'
+    
+    - name: Set up Python
+      uses: actions/setup-python@v4
+      with:
+        python-version: '3.9'
+    
+    - name: Install dependencies
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y protobuf-compiler
+        pip install pandas numpy matplotlib
+    
+    - name: Install Go protobuf plugins
+      run: |
+        go install google.golang.org/protobuf/cmd/protoc-gen-go@latest
+        go install google.golang.org/grpc/cmd/protoc-gen-go-grpc@latest
+    
+    - name: Set up Go workspace
+      run: |
+        go work sync
+        go mod download
+    
+    - name: Run unit tests
+      run: |
+        cd examples/dsb_hotel/tests
+        go test -v
+    
+    - name: Compile application
+      run: |
+        cd examples/dsb_hotel
+        go run wiring/main.go -w original -o build
+    
+    - name: Verify build artifacts
+      run: |
+        ls -la examples/dsb_hotel/build/
+        ls -la examples/dsb_hotel/build/docker/
+        ls -la examples/dsb_hotel/build/wlgen/
+
+  metastability-test:
+    runs-on: ubuntu-latest
+    needs: test
+    
+    steps:
+    - uses: actions/checkout@v4
+    
+    - name: Set up Go
+      uses: actions/setup-go@v4
+      with:
+        go-version: '1.22'
+    
+    - name: Set up Python
+      uses: actions/setup-python@v4
+      with:
+        python-version: '3.9'
+    
+    - name: Install dependencies
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y protobuf-compiler docker.io docker-compose
+        pip install pandas numpy matplotlib
+        sudo systemctl start docker
+        sudo usermod -aG docker $USER
+    
+    - name: Install Go protobuf plugins
+      run: |
+        go install google.golang.org/protobuf/cmd/protoc-gen-go@latest
+        go install google.golang.org/grpc/cmd/protoc-gen-go-grpc@latest
+    
+    - name: Set up Go workspace
+      run: |
+        go work sync
+        go mod download
+    
+    - name: Compile application
+      run: |
+        cd examples/dsb_hotel
+        go run wiring/main.go -w original -o build
+    
+    - name: Start services
+      run: |
+        cd examples/dsb_hotel/build/docker
+        cat > .env << EOF
+        FRONTEND_SERVICE_HTTP_BIND_ADDR=9000
+        GEO_DB_BIND_ADDR=27018
+        GEO_SERVICE_GRPC_BIND_ADDR=9001
+        JAEGER_BIND_ADDR=14268
+        PROFILE_CACHE_BIND_ADDR=11212
+        PROFILE_DB_BIND_ADDR=27019
+        PROFILE_SERVICE_GRPC_BIND_ADDR=9002
+        RATE_CACHE_BIND_ADDR=11213
+        RATE_DB_BIND_ADDR=27020
+        RATE_SERVICE_GRPC_BIND_ADDR=9003
+        RECOMD_DB_BIND_ADDR=27021
+        RECOMD_SERVICE_GRPC_BIND_ADDR=9004
+        RESERV_DB_BIND_ADDR=27022
+        RESERV_CACHE_BIND_ADDR=11214
+        RESERV_SERVICE_GRPC_BIND_ADDR=9005
+        SEARCH_SERVICE_GRPC_BIND_ADDR=9006
+        USER_DB_BIND_ADDR=27023
+        USER_SERVICE_GRPC_BIND_ADDR=9007
+        EOF
+        docker-compose up -d
+        sleep 60  # Wait for services to start
+    
+    - name: Run metastability test
+      run: |
+        cd examples/dsb_hotel/build/wlgen/wlgen_proc/cmplx_workload/workloadgen
+        chmod +x run_metastability_test.sh
+        ./run_metastability_test.sh
+    
+    - name: Upload test results
+      uses: actions/upload-artifact@v3
+      if: always()
+      with:
+        name: metastability-test-results
+        path: |
+          examples/dsb_hotel/build/wlgen/wlgen_proc/cmplx_workload/workloadgen/metastability_test_*/
+        retention-days: 7
+    
+    - name: Cleanup
+      if: always()
+      run: |
+        cd examples/dsb_hotel/build/docker
+        docker-compose down -v
+
+  analysis:
+    runs-on: ubuntu-latest
+    needs: metastability-test
+    if: always()
+    
+    steps:
+    - uses: actions/checkout@v4
+    
+    - name: Set up Python
+      uses: actions/setup-python@v4
+      with:
+        python-version: '3.9'
+    
+    - name: Install Python dependencies
+      run: |
+        pip install pandas numpy matplotlib
+    
+    - name: Download test results
+      uses: actions/download-artifact@v3
+      with:
+        name: metastability-test-results
+        path: test_results/
+    
+    - name: Run analysis
+      run: |
+        cd test_results
+        find . -name "*.csv" -exec python3 analyze_metastability.py {} \;
+    
+    - name: Upload analysis results
+      uses: actions/upload-artifact@v3
+      if: always()
+      with:
+        name: analysis-results
+        path: test_results/*.png
+        retention-days: 30

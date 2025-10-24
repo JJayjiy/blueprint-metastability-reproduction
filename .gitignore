@@ -1,0 +1,140 @@
+# Blueprint Metastability Reproduction - .gitignore
+
+# Build artifacts
+build/
+*/build/
+**/build/
+
+# Go workspace
+go.work.sum
+
+# Generated files
+*.pb.go
+*.grpc.pb.go
+*_grpc.pb.go
+*_pb.go
+
+# Test outputs
+*.csv
+*.png
+*.jpg
+*.jpeg
+*.gif
+*.pdf
+
+# Analysis outputs
+metastability_*.csv
+metastability_*.png
+metastability_*.pdf
+*_analysis.png
+*_breakdown.png
+
+# Logs
+*.log
+logs/
+log/
+
+# Temporary files
+*.tmp
+*.temp
+.DS_Store
+Thumbs.db
+
+# IDE files
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# Environment files
+.env
+.env.local
+.env.*.local
+
+# Docker
+.dockerignore
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+env/
+venv/
+ENV/
+env.bak/
+venv.bak/
+
+# Node.js (if any)
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# OS generated files
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+
+# Backup files
+*.bak
+*.backup
+*.old
+
+# Test data
+test_data/
+test_results/
+metastability_test_*/
+
+# Large files that shouldn't be in git
+*.tar.gz
+*.zip
+*.rar
+*.7z
+
+# Local configuration
+local_config/
+config.local.*
+
+# Database files
+*.db
+*.sqlite
+*.sqlite3
+
+# Cache directories
+.cache/
+cache/
+
+# Coverage reports
+coverage/
+*.cover
+*.out
+
+# Profiling data
+*.prof
+*.pprof
+
+# Benchmark results
+benchmark_results/
+*.bench
+
+# Documentation builds
+docs/_build/
+docs/build/
+
+# Jupyter notebooks checkpoints
+.ipynb_checkpoints/
+
+# pytest
+.pytest_cache/
+
+# mypy
+.mypy_cache/
+.dmypy.json
+dmypy.json
